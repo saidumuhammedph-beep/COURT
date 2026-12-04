@@ -1,0 +1,6 @@
+{
+  "name": "CourtPulse",
+  "description": "Racket sports court booking, open matches, split payments, club admin, and AI matchmaking for padel, tennis, and pickleball.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

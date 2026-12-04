@@ -1,0 +1,115 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated CourtPulse player profile including preferred sport, location, skill rating (1.0-7.0), win/loss record, and manager workspace toggle.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the player." },
+        "displayName": { "type": "string", "description": "Player display name." },
+        "email": { "type": "string", "format": "email", "description": "Player email address (owner-only PII)." },
+        "preferredSport": { "type": "string", "enum": ["PADEL", "TENNIS", "PICKLEBALL"], "description": "Primary racket sport." },
+        "location": { "type": "string", "description": "Player city or neighborhood." },
+        "playStyle": { "type": "string", "enum": ["COMPETITIVE", "TACTICAL", "SOCIAL", "AGGRESSIVE"], "description": "Preferred on-court play style." },
+        "skillLevel": { "type": "number", "description": "Calibrated skill rating from 1.0 to 7.0." },
+        "skillTier": { "type": "string", "description": "Human-readable tier label (e.g., Intermediate+)." },
+        "skillInsight": { "type": "string", "description": "AI-generated coaching strength and focus note." },
+        "wins": { "type": "integer", "description": "Total logged match wins." },
+        "losses": { "type": "integer", "description": "Total logged match losses." },
+        "onboardingCompleted": { "type": "boolean", "description": "Whether initial onboarding and skill quiz were completed." },
+        "clubManagerMode": { "type": "boolean", "description": "Whether the user prefers opening the Club Admin workspace." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Creation server timestamp (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Last update server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "displayName", "preferredSport", "location", "playStyle", "skillLevel", "skillTier", "wins", "losses", "onboardingCompleted", "clubManagerMode", "createdAt", "updatedAt"]
+    },
+    "MatchHistoryEntry": {
+      "title": "MatchHistoryEntry",
+      "description": "Completed match record and AI skill rating adjustment stored under a player's profile.",
+      "type": "object",
+      "properties": {
+        "matchId": { "type": "string", "description": "Reference ID of the match." },
+        "clubName": { "type": "string", "description": "Club where the match was played." },
+        "sport": { "type": "string", "enum": ["PADEL", "TENNIS", "PICKLEBALL"], "description": "Sport played." },
+        "dateLabel": { "type": "string", "description": "Human-readable match date." },
+        "scoreSummary": { "type": "string", "description": "Set score summary (e.g., 6-4, 6-3)." },
+        "outcome": { "type": "string", "enum": ["WIN", "LOSS"], "description": "Result for this player." },
+        "ratingBefore": { "type": "number", "description": "Player skill rating before this match." },
+        "ratingAfter": { "type": "number", "description": "Player skill rating after AI recalibration." },
+        "aiFeedback": { "type": "string", "description": "Short AI explanation of rating change." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Creation server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["matchId", "clubName", "sport", "dateLabel", "scoreSummary", "outcome", "ratingBefore", "ratingAfter", "aiFeedback", "createdAt"]
+    },
+    "Club": {
+      "title": "Club",
+      "description": "Racket sports club venue with courts, hourly pricing, amenities, and blocked maintenance slots.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "description": "UID of the club manager who owns this club." },
+        "name": { "type": "string", "description": "Club venue name." },
+        "city": { "type": "string", "description": "City or district." },
+        "address": { "type": "string", "description": "Street address." },
+        "sports": { "type": "array", "description": "List of sports available at this club." },
+        "rating": { "type": "number", "description": "Venue rating from 1.0 to 5.0." },
+        "distanceKm": { "type": "number", "description": "Approximate distance in km." },
+        "imageKey": { "type": "string", "enum": ["padel", "tennis", "pickleball"], "description": "Local drawable key for venue banner." },
+        "amenities": { "type": "array", "description": "Venue amenities such as Pro Shop, Showers, Cafe." },
+        "courts": { "type": "array", "description": "Bounded list of courts with hourlyRate and blockedSlots." },
+        "visibility": { "type": "string", "enum": ["PUBLIC"], "description": "Discoverability status for club directory queries." },
+        "status": { "type": "string", "enum": ["ACTIVE", "ARCHIVED"], "description": "Operational club status." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Creation server timestamp (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Last update server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["ownerUid", "name", "city", "address", "sports", "rating", "distanceKm", "imageKey", "amenities", "courts", "visibility", "status", "createdAt", "updatedAt"]
+    },
+    "CourtMatch": {
+      "title": "CourtMatch",
+      "description": "Private court booking or public open match with skill bounds, 4-player roster, and split payment tracking.",
+      "type": "object",
+      "properties": {
+        "clubId": { "type": "string", "description": "ID of the club document." },
+        "clubName": { "type": "string", "description": "Display name of the club." },
+        "courtId": { "type": "string", "description": "ID of the court within the club." },
+        "courtName": { "type": "string", "description": "Display name of the court." },
+        "sport": { "type": "string", "enum": ["PADEL", "TENNIS", "PICKLEBALL"], "description": "Sport type." },
+        "dateKey": { "type": "string", "description": "ISO date key YYYY-MM-DD." },
+        "startHour": { "type": "integer", "description": "Start hour in 24h format (7-22)." },
+        "durationMinutes": { "type": "integer", "description": "Duration in minutes (60 or 90)." },
+        "matchType": { "type": "string", "enum": ["OPEN", "PRIVATE"], "description": "Public open match or private booking." },
+        "status": { "type": "string", "enum": ["UPCOMING", "COMPLETED", "CANCELLED"], "description": "Lifecycle status." },
+        "minSkill": { "type": "number", "description": "Minimum recommended skill level (1.0-7.0)." },
+        "maxSkill": { "type": "number", "description": "Maximum recommended skill level (1.0-7.0)." },
+        "maxPlayers": { "type": "integer", "description": "Maximum number of players (2 or 4)." },
+        "totalPrice": { "type": "number", "description": "Total court booking price." },
+        "pricePerPlayer": { "type": "number", "description": "Cost per player split evenly." },
+        "hostUid": { "type": "string", "description": "UID of the match creator." },
+        "participantUids": { "type": "array", "description": "UIDs of joined players." },
+        "players": { "type": "array", "description": "Player slot details including split payment status (PAID/PENDING)." },
+        "scoreSummary": { "type": "string", "description": "Optional recorded set score." },
+        "winnerSide": { "type": "string", "description": "Optional recorded match winner note." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Creation server timestamp (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Last update server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["clubId", "clubName", "courtId", "courtName", "sport", "dateKey", "startHour", "durationMinutes", "matchType", "status", "minSkill", "maxSkill", "maxPlayers", "totalPrice", "pricePerPlayer", "hostUid", "participantUids", "players", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-isolated player profiles with skill ratings, preferences, and W/L stats."
+    },
+    "/users/{userId}/matchHistory/{historyId}": {
+      "schema": { "$ref": "#/entities/MatchHistoryEntry" },
+      "description": "Owner-isolated history of completed matches and AI rating adjustments."
+    },
+    "/clubs/{clubId}": {
+      "schema": { "$ref": "#/entities/Club" },
+      "description": "Publicly discoverable racket sports clubs managed by club owners and admins."
+    },
+    "/matches/{matchId}": {
+      "schema": { "$ref": "#/entities/CourtMatch" },
+      "description": "Open matches and private court bookings with 4-way split payment rosters."
+    }
+  }
+}

@@ -1,0 +1,266 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HARDENED PRIMITIVES ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        ('email' in request.auth.token &&
+         request.auth.token.email == 'saidumuhammedph@gmail.com' &&
+         'email_verified' in request.auth.token &&
+         request.auth.token.email_verified == true)
+      );
+    }
+
+    function isValidSport(sport) {
+      return sport is string && sport in ['PADEL', 'TENNIS', 'PICKLEBALL'];
+    }
+
+    function isValidPlayStyle(style) {
+      return style is string && style in ['COMPETITIVE', 'TACTICAL', 'SOCIAL', 'AGGRESSIVE'];
+    }
+
+    // --- ENTITY VALIDATION BLUEPRINTS ---
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             (!('email' in data) || data.email == null || (data.email is string && data.email.size() <= 160)) &&
+             isValidSport(data.preferredSport) &&
+             data.location is string && data.location.size() >= 1 && data.location.size() <= 100 &&
+             isValidPlayStyle(data.playStyle) &&
+             data.skillLevel is number && data.skillLevel >= 1.0 && data.skillLevel <= 7.0 &&
+             data.skillTier is string && data.skillTier.size() >= 1 && data.skillTier.size() <= 50 &&
+             (!('skillInsight' in data) || data.skillInsight == null || (data.skillInsight is string && data.skillInsight.size() <= 400)) &&
+             data.wins is int && data.wins >= 0 && data.wins <= 100000 &&
+             data.losses is int && data.losses >= 0 && data.losses <= 100000 &&
+             data.onboardingCompleted is bool &&
+             data.clubManagerMode is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidMatchHistory(data) {
+      return data.matchId is string && data.matchId.size() >= 1 && data.matchId.size() <= 128 &&
+             data.clubName is string && data.clubName.size() >= 1 && data.clubName.size() <= 100 &&
+             isValidSport(data.sport) &&
+             data.dateLabel is string && data.dateLabel.size() >= 1 && data.dateLabel.size() <= 40 &&
+             data.scoreSummary is string && data.scoreSummary.size() >= 1 && data.scoreSummary.size() <= 60 &&
+             data.outcome is string && data.outcome in ['WIN', 'LOSS'] &&
+             data.ratingBefore is number && data.ratingBefore >= 1.0 && data.ratingBefore <= 7.0 &&
+             data.ratingAfter is number && data.ratingAfter >= 1.0 && data.ratingAfter <= 7.0 &&
+             data.aiFeedback is string && data.aiFeedback.size() >= 1 && data.aiFeedback.size() <= 400 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidClub(data) {
+      return data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+             data.name is string && data.name.size() >= 2 && data.name.size() <= 100 &&
+             data.city is string && data.city.size() >= 2 && data.city.size() <= 80 &&
+             data.address is string && data.address.size() >= 2 && data.address.size() <= 160 &&
+             data.sports is list && data.sports.size() >= 1 && data.sports.size() <= 3 &&
+             data.sports[0] is string &&
+             data.rating is number && data.rating >= 1.0 && data.rating <= 5.0 &&
+             data.distanceKm is number && data.distanceKm >= 0.0 && data.distanceKm <= 200.0 &&
+             data.imageKey is string && data.imageKey in ['padel', 'tennis', 'pickleball'] &&
+             data.amenities is list && data.amenities.size() <= 10 &&
+             (data.amenities.size() == 0 || data.amenities[0] is string) &&
+             data.courts is list && data.courts.size() >= 1 && data.courts.size() <= 20 &&
+             data.courts[0] is map &&
+             data.visibility is string && data.visibility == 'PUBLIC' &&
+             data.status is string && data.status in ['ACTIVE', 'ARCHIVED'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidMatch(data) {
+      return data.clubId is string && data.clubId.size() >= 1 && data.clubId.size() <= 128 &&
+             data.clubName is string && data.clubName.size() >= 1 && data.clubName.size() <= 100 &&
+             data.courtId is string && data.courtId.size() >= 1 && data.courtId.size() <= 128 &&
+             data.courtName is string && data.courtName.size() >= 1 && data.courtName.size() <= 80 &&
+             isValidSport(data.sport) &&
+             data.dateKey is string && data.dateKey.size() == 10 &&
+             data.startHour is int && data.startHour >= 6 && data.startHour <= 23 &&
+             data.durationMinutes is int && data.durationMinutes in [60, 90, 120] &&
+             data.matchType is string && data.matchType in ['OPEN', 'PRIVATE'] &&
+             data.status is string && data.status in ['UPCOMING', 'COMPLETED', 'CANCELLED'] &&
+             data.minSkill is number && data.minSkill >= 1.0 && data.minSkill <= 7.0 &&
+             data.maxSkill is number && data.maxSkill >= data.minSkill && data.maxSkill <= 7.0 &&
+             data.maxPlayers is int && data.maxPlayers >= 2 && data.maxPlayers <= 4 &&
+             data.totalPrice is number && data.totalPrice > 0.0 && data.totalPrice <= 1000.0 &&
+             data.pricePerPlayer is number && data.pricePerPlayer > 0.0 && data.pricePerPlayer <= 500.0 &&
+             data.hostUid is string && data.hostUid.size() >= 1 && data.hostUid.size() <= 128 &&
+             data.participantUids is list && data.participantUids.size() >= 1 && data.participantUids.size() <= 4 &&
+             data.participantUids[0] is string &&
+             data.players is list && data.players.size() >= 1 && data.players.size() <= 4 &&
+             data.players[0] is map &&
+             (!('scoreSummary' in data) || data.scoreSummary == null || (data.scoreSummary is string && data.scoreSummary.size() <= 60)) &&
+             (!('winnerSide' in data) || data.winnerSide == null || (data.winnerSide is string && data.winnerSide.size() <= 60)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // --- COLLECTION RULES ---
+
+    // 1. Users (Owner-Only PII & Profile Isolation)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+
+      allow create: if isValidId(userId) &&
+                       isOwner(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'preferredSport', 'location', 'playStyle', 'skillLevel', 'skillTier', 'wins', 'losses', 'onboardingCompleted', 'clubManagerMode', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'preferredSport', 'location', 'playStyle', 'skillLevel', 'skillTier', 'skillInsight', 'wins', 'losses', 'onboardingCompleted', 'clubManagerMode', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isValidId(userId) &&
+                       isOwner(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'preferredSport', 'location', 'playStyle', 'skillLevel', 'skillTier', 'skillInsight', 'wins', 'losses', 'onboardingCompleted', 'clubManagerMode', 'updatedAt']);
+
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      // 1b. User Match History Subcollection
+      match /matchHistory/{historyId} {
+        allow get: if isValidId(userId) && isValidId(historyId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId);
+
+        allow create: if isValidId(userId) &&
+                         isValidId(historyId) &&
+                         isOwner(userId) &&
+                         incoming().keys().hasAll(['matchId', 'clubName', 'sport', 'dateLabel', 'scoreSummary', 'outcome', 'ratingBefore', 'ratingAfter', 'aiFeedback', 'createdAt']) &&
+                         incoming().keys().hasOnly(['matchId', 'clubName', 'sport', 'dateLabel', 'scoreSummary', 'outcome', 'ratingBefore', 'ratingAfter', 'aiFeedback', 'createdAt']) &&
+                         isValidMatchHistory(incoming());
+
+        allow delete: if isValidId(userId) && isValidId(historyId) && isOwner(userId);
+      }
+    }
+
+    // 2. Clubs (Publicly Discoverable Active Clubs, Owner/Admin Managed)
+    match /clubs/{clubId} {
+      allow get: if isSignedIn() && isValidId(clubId) && (resource.data.visibility == 'PUBLIC' || resource.data.ownerUid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && resource.data.visibility == 'PUBLIC' && resource.data.status == 'ACTIVE';
+
+      allow create: if isSignedIn() &&
+                       isValidId(clubId) &&
+                       incoming().ownerUid == request.auth.uid &&
+                       incoming().keys().hasAll(['ownerUid', 'name', 'city', 'address', 'sports', 'rating', 'distanceKm', 'imageKey', 'amenities', 'courts', 'visibility', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['ownerUid', 'name', 'city', 'address', 'sports', 'rating', 'distanceKm', 'imageKey', 'amenities', 'courts', 'visibility', 'status', 'createdAt', 'updatedAt']) &&
+                       isValidClub(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(clubId) &&
+                       isValidClub(incoming()) &&
+                       incoming().ownerUid == existing().ownerUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       (existing().ownerUid == request.auth.uid || isAdmin()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['name', 'city', 'address', 'sports', 'amenities', 'courts', 'status', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(clubId) && (existing().ownerUid == request.auth.uid || isAdmin());
+    }
+
+    // 3. Matches & Bookings (Open Matches + Private Participant-Scoped Bookings)
+    match /matches/{matchId} {
+      allow get: if isSignedIn() && isValidId(matchId) && (
+        resource.data.matchType == 'OPEN' ||
+        request.auth.uid in resource.data.participantUids ||
+        resource.data.hostUid == request.auth.uid ||
+        isAdmin()
+      );
+
+      allow list: if isSignedIn() && (
+        resource.data.matchType == 'OPEN' ||
+        request.auth.uid in resource.data.participantUids
+      );
+
+      allow create: if isSignedIn() &&
+                       isValidId(matchId) &&
+                       incoming().hostUid == request.auth.uid &&
+                       (incoming().matchType == 'OPEN' || request.auth.uid in incoming().participantUids) &&
+                       incoming().status == 'UPCOMING' &&
+                       incoming().keys().hasAll(['clubId', 'clubName', 'courtId', 'courtName', 'sport', 'dateKey', 'startHour', 'durationMinutes', 'matchType', 'status', 'minSkill', 'maxSkill', 'maxPlayers', 'totalPrice', 'pricePerPlayer', 'hostUid', 'participantUids', 'players', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['clubId', 'clubName', 'courtId', 'courtName', 'sport', 'dateKey', 'startHour', 'durationMinutes', 'matchType', 'status', 'minSkill', 'maxSkill', 'maxPlayers', 'totalPrice', 'pricePerPlayer', 'hostUid', 'participantUids', 'players', 'scoreSummary', 'winnerSide', 'createdAt', 'updatedAt']) &&
+                       isValidMatch(incoming()) &&
+                       exists(/databases/$(database)/documents/clubs/$(incoming().clubId));
+
+      allow update: if isSignedIn() &&
+                       isValidId(matchId) &&
+                       isValidMatch(incoming()) &&
+                       incoming().hostUid == existing().hostUid &&
+                       incoming().clubId == existing().clubId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         // Admin override
+                         isAdmin() ||
+                         // Action 1: Join an UPCOMING Open Match
+                         (
+                           existing().status == 'UPCOMING' &&
+                           existing().matchType == 'OPEN' &&
+                           !(request.auth.uid in existing().participantUids) &&
+                           request.auth.uid in incoming().participantUids &&
+                           incoming().participantUids.size() == existing().participantUids.size() + 1 &&
+                           incoming().participantUids.size() <= existing().maxPlayers &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['participantUids', 'players', 'updatedAt'])
+                         ) ||
+                         // Action 2: Leave an UPCOMING Match
+                         (
+                           existing().status == 'UPCOMING' &&
+                           request.auth.uid in existing().participantUids &&
+                           !(request.auth.uid in incoming().participantUids) &&
+                           incoming().participantUids.size() == existing().participantUids.size() - 1 &&
+                           incoming().participantUids.size() >= 1 &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['participantUids', 'players', 'updatedAt'])
+                         ) ||
+                         // Action 3: Update Split Payment Status (participant or host)
+                         (
+                           existing().status == 'UPCOMING' &&
+                           (request.auth.uid in existing().participantUids || request.auth.uid == existing().hostUid) &&
+                           incoming().participantUids == existing().participantUids &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['players', 'updatedAt'])
+                         ) ||
+                         // Action 4: Complete Match & Log Score (participant or host)
+                         (
+                           existing().status == 'UPCOMING' &&
+                           (request.auth.uid in existing().participantUids || request.auth.uid == existing().hostUid) &&
+                           incoming().status == 'COMPLETED' &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'scoreSummary', 'winnerSide', 'updatedAt'])
+                         ) ||
+                         // Action 5: Host Cancel Match
+                         (
+                           existing().status == 'UPCOMING' &&
+                           request.auth.uid == existing().hostUid &&
+                           incoming().status == 'CANCELLED' &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+                         )
+                       );
+
+      allow delete: if isSignedIn() && isValidId(matchId) && (existing().hostUid == request.auth.uid || isAdmin());
+    }
+  }
+}
